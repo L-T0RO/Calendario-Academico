@@ -109,6 +109,28 @@ class ExamBuilder {
     }
 }
 
+const agruparCuatrimestres = (rows) => {
+    const cuatrimestresMap = {};
+    rows.forEach(row => {
+        if (!cuatrimestresMap[row.cuatrimestre_id]) {
+            cuatrimestresMap[row.cuatrimestre_id] = {
+                id: row.cuatrimestre_id,
+                numero: row.cuatrimestre_numero,
+                materias: []
+            };
+        }
+        if (row.materia_id) {
+            cuatrimestresMap[row.cuatrimestre_id].materias.push({
+                id: row.materia_id,
+                nombre: row.materia_nombre,
+                profesor_id: row.profesor_id
+            });
+        }
+    });
+
+    return Object.values(cuatrimestresMap);
+};
+
 const obtenerCuatrimestres = async (req, res) => {
     try {
         const query = `
@@ -124,25 +146,7 @@ const obtenerCuatrimestres = async (req, res) => {
         `;
         const [rows] = await pool.query(query);
 
-        const cuatrimestresMap = {};
-        rows.forEach(row => {
-            if (!cuatrimestresMap[row.cuatrimestre_id]) {
-                cuatrimestresMap[row.cuatrimestre_id] = {
-                    id: row.cuatrimestre_id,
-                    numero: row.cuatrimestre_numero,
-                    materias: []
-                };
-            }
-            if (row.materia_id) {
-                cuatrimestresMap[row.cuatrimestre_id].materias.push({
-                    id: row.materia_id,
-                    nombre: row.materia_nombre,
-                    profesor_id: row.profesor_id
-                });
-            }
-        });
-
-        res.json(Object.values(cuatrimestresMap));
+        res.json(agruparCuatrimestres(rows));
     } catch (error) {
         res.status(500).json({ error: error.message });
     }
@@ -157,7 +161,7 @@ const obtenerExamenes = async (req, res) => {
             JOIN materias m ON e.materia_id = m.id
             JOIN usuarios u ON e.creado_por = u.id
         `;
-        const params = [];
+        let params = [];
         
         if (materia_id) {
             query += ' WHERE e.materia_id = ?';
@@ -252,5 +256,10 @@ module.exports = {
     crearExamen, 
     actualizarExamen, 
     eliminarExamen, 
-    obtenerMateriasProfesor 
+    obtenerMateriasProfesor,
+    ExamBuilder,
+    UserFactory,
+    Director,
+    Profesor,
+    agruparCuatrimestres
 };
