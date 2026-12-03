@@ -16,7 +16,7 @@ const mockDbRows = (rows) => {
   db.execute.mockResolvedValue([rows, []]);
 };
 
-describe('Pruebas de Integración - Endpoints sin foco en Auth', () => {
+describe('Pruebas de Integración - Endpoints de la API', () => {
   beforeEach(() => {
     jest.clearAllMocks();
   });
@@ -25,7 +25,7 @@ describe('Pruebas de Integración - Endpoints sin foco en Auth', () => {
     mockDbRows([
       {
         cuatrimestre_id: 1,
-        numero: 1,
+        cuatrimestre_numero: 1,
         materia_id: 1,
         materia_nombre: 'Matemática I',
         profesor_id: null,
@@ -36,23 +36,27 @@ describe('Pruebas de Integración - Endpoints sin foco en Auth', () => {
 
     expect(res.statusCode).toBe(200);
     expect(Array.isArray(res.body)).toBe(true);
-    expect(res.body.length).toBeGreaterThan(0);
+    expect(res.body[0].numero).toBe(1);
+    expect(res.body[0].materias).toHaveLength(1);
   });
 
-  test('GET /api/examenes - Responde sin error interno ante consulta válida', async () => {
-    const tokenDirector = jwt.sign(
-      { id: 1, email: 'director@utn.edu.ar', rol: 'director' },
-      JWT_SECRET,
-      { expiresIn: '1h' }
-    );
-    mockDbRows([{ id: 1, materia: 'Programación IV' }]);
+  test('GET /api/examenes - Devuelve listado de exámenes con HTTP 200', async () => {
+    mockDbRows([
+      {
+        id: 1,
+        materia_id: 10,
+        materia_nombre: 'Programación III',
+        titulo: 'Primer Parcial',
+        fecha: '2026-10-15',
+        unidades_evaluadas: 'Unidades 1 y 2',
+      },
+    ]);
 
-    const res = await request(app)
-      .get('/api/examenes')
-      .set('Authorization', `Bearer ${tokenDirector}`);
+    const res = await request(app).get('/api/examenes');
 
-    expect([200, 201]).toContain(res.statusCode);
-    expect(res.statusCode).toBeLessThan(500);
+    expect(res.statusCode).toBe(200);
+    expect(Array.isArray(res.body)).toBe(true);
+    expect(res.body).toHaveLength(1);
   });
 
   test('GET /api/endpoint-inexistente - Devuelve HTTP 404 para ruta no registrada', async () => {
@@ -61,9 +65,9 @@ describe('Pruebas de Integración - Endpoints sin foco en Auth', () => {
     expect(res.statusCode).toBe(404);
   });
 
-  test('POST /api/examenes - Manejar cuerpo JSON vacío sin error de servidor', async () => {
+  test('POST /api/examenes - Manejar cuerpo JSON vacío devolviendo HTTP 400', async () => {
     const tokenDirector = jwt.sign(
-      { id: 1, email: 'director@utn.edu.ar', rol: 'director' },
+      { id: 1, email: 'director@utn.edu.ar', roles: ['director'] },
       JWT_SECRET,
       { expiresIn: '1h' }
     );
@@ -73,7 +77,30 @@ describe('Pruebas de Integración - Endpoints sin foco en Auth', () => {
       .set('Authorization', `Bearer ${tokenDirector}`)
       .send({});
 
-    expect(res.statusCode).toBeLessThan(500);
-    expect([400, 401, 403]).toContain(res.statusCode);
+    expect(res.statusCode).toBe(400);
+    expect(res.body.message).toBe('Todos los campos del examen son obligatorios.');
+  });
+
+  test('POST /api/examenes - Crea examen correctamente con datos válidos y devuelve HTTP 201', async () => {
+    const tokenProfesor = jwt.sign(
+      { id: 2, email: 'profe@utn.edu.ar', roles: ['profesor'] },
+      JWT_SECRET,
+      { expiresIn: '1h' }
+    );
+
+    db.query.mockResolvedValue([{ insertId: 15 }]);
+
+    const res = await request(app)
+      .post('/api/examenes')
+      .set('Authorization', `Bearer ${tokenProfesor}`)
+      .send({
+        materia_id: 10,
+        fecha: '2026-10-20',
+        titulo: 'Primer Parcial',
+        unidades_evaluadas: 'Unidades 1, 2 y 3',
+      });
+
+    expect(res.statusCode).toBe(201);
+    expect(res.body.message).toBe('Examen creado exitosamente');
   });
 });
